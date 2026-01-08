@@ -138,7 +138,11 @@ def dashboard():
 @require_role('admin', 'editor', 'viewer')
 def view_penonton():
     page = int(request.args.get('page', 1))
-    per_page = 10
+    per_page = int(request.args.get('per_page', 10))
+    # Batasi hanya nilai yang diizinkan
+    if per_page not in [10, 100, 1000]:
+        per_page = 10
+
     offset = (page - 1) * per_page
     conn = get_db_connection()
     cursor = conn.cursor(dictionary=True)
@@ -148,23 +152,23 @@ def view_penonton():
     data = cursor.fetchall()
     conn.close()
     total_pages = (total + per_page - 1) // per_page
+
     table_html = "<table><thead><tr><th>ID</th><th>Nama</th><th>Kota Asal</th></tr></thead><tbody>"
     for row in data:
         table_html += f"<tr><td>{row['penonton_id']}</td><td>{row['nama_penonton']}</td><td>{row['kota_asal']}</td></tr>"
     table_html += "</tbody></table>"
-    nav = ""
-    if page > 1:
-        nav += f'<a href="/penonton?page={page-1}">« Sebelumnya</a> '
-    if page < total_pages:
-        nav += f'<a href="/penonton?page={page+1}">Berikutnya »</a>'
-    content = f"<p>Total: {total} | Hal: {page}/{total_pages}</p>{table_html}<div class='pagination'>{nav}</div>"
+
+    pagination_html = build_pagination_html(page, total_pages, "/penonton", per_page)
+    content = f"<p>Total: {total} | Hal: {page}/{total_pages}</p>{table_html}{pagination_html}"
     return render_page("Data Penonton", content, "penonton")
 
 @app.route('/club')
 @require_role('admin', 'editor')
 def view_club():
     page = int(request.args.get('page', 1))
-    per_page = 10
+    per_page = int(request.args.get('per_page', 10))
+    if per_page not in [10, 100, 1000]:
+        per_page = 10
     offset = (page - 1) * per_page
     conn = get_db_connection()
     cursor = conn.cursor(dictionary=True)
@@ -174,18 +178,15 @@ def view_club():
     data = cursor.fetchall()
     conn.close()
     total_pages = (total + per_page - 1) // per_page
+
     table_html = "<table><thead><tr><th>ID</th><th>Nama Klub</th><th>Kota Asal</th><th>Tahun Berdiri</th></tr></thead><tbody>"
     for r in data:
         table_html += f"<tr><td>{r['club_id']}</td><td>{r['nama_club']}</td><td>{r['kota_asal']}</td><td>{r['tahun_berdiri']}</td></tr>"
     table_html += "</tbody></table>"
-    nav = ""
-    if page > 1:
-        nav += f'<a href="/club?page={page-1}">« Sebelumnya</a> '
-    if page < total_pages:
-        nav += f'<a href="/club?page={page+1}">Berikutnya »</a>'
-    content = f"<p>Total: {total} | Hal: {page}/{total_pages}</p>{table_html}<div class='pagination'>{nav}</div>"
-    return render_page("Daftar Klub", content, "club")
 
+    pagination_html = build_pagination_html(page, total_pages, "/club", per_page)
+    content = f"<p>Total: {total} | Hal: {page}/{total_pages}</p>{table_html}{pagination_html}"
+    return render_page("Daftar Klub", content, "club")
 @app.route('/pemain')
 @require_role('admin', 'editor')
 def view_pemain():
@@ -318,6 +319,22 @@ def api_full():
 
 @app.route('/api/penonton/paginated')
 @require_role('admin', 'editor', 'viewer')
+
+def build_pagination_html(current_page, total_pages, base_url, per_page):
+    nav = ""
+    if current_page > 1:
+        nav += f'<a href="{base_url}?page={current_page - 1}&per_page={per_page}">« Sebelumnya</a> '
+    if current_page < total_pages:
+        nav += f'<a href="{base_url}?page={current_page + 1}&per_page={per_page}">Berikutnya »</a>'
+
+    # Pilihan jumlah per halaman
+    options = [10, 100, 1000]
+    per_page_choices = " | ".join(
+        f'<a href="{base_url}?page=1&per_page={opt}" style="color: #007bff; font-weight: {"bold" if opt == per_page else "normal"};">{opt}</a>'
+        for opt in options
+    )
+    return f'<div class="pagination">{nav}</div><div style="margin-top:10px; font-size:14px;">Baris per halaman: {per_page_choices}</div>'
+
 def api_paginated():
     last_id = request.args.get('last_id', 0, type=int)
     conn = get_db_connection()
@@ -335,3 +352,6 @@ def api_paginated():
 
 if __name__ == '__main__':
     app.run(host='0.0.0.0', port=5000, debug=False)  # <-- debug=False
+
+
+    
